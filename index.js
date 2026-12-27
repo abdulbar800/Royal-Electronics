@@ -1,4 +1,3 @@
-
 const path = require('path');
 const dotenv = require("dotenv");
 dotenv.config({ path: path.join(__dirname, '.env') });
@@ -25,6 +24,7 @@ console.log('=================================');
 
 
 const express = require("express");
+const mongoose = require("mongoose");
 const cors = require("cors");
 const helmet = require("helmet");
 const xss = require('xss');
@@ -43,10 +43,16 @@ const notificationRoutes = require('./routes/notificationRoutes');
 const couponRoutes = require('./routes/couponRoutes');
 
 
-connectDB();
-
-
 const app = express();
+
+// Render proxy ke peeche har user ka sahi IP mile (rate limiter ke liye)
+app.set('trust proxy', 1);
+
+// Health check (UptimeRobot isko ping karega)
+app.get('/health', (req, res) => {
+    const ok = mongoose.connection.readyState === 1;
+    res.status(ok ? 200 : 503).json({ db: ok });
+});
 
 //  CORS
 app.use(cors({
@@ -90,7 +96,7 @@ const sanitizeMongoOperators = (obj) => {
 };
 
 const mongoSanitizeMiddleware = (req, res, next) => {
-   
+
     if (req.body) sanitizeMongoOperators(req.body);
     if (req.params) sanitizeMongoOperators(req.params);
     if (req.query) sanitizeMongoOperators(req.query);
@@ -103,7 +109,7 @@ app.use(mongoSanitizeMiddleware);
 const sanitizeInput = (req, res, next) => {
     if (req.body) {
         for (let key in req.body) {
-            
+
             if (key.toLowerCase().includes('password')) continue;
 
             if (typeof req.body[key] === 'string') {
@@ -172,12 +178,15 @@ app.use((err, req, res, next) => {
 });
 
 // ============================================
-//  SERVER
+//  SERVER (pehle DB connect, phir server start)
 // ============================================
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-    console.log(` Server running on port ${PORT}`);
-    console.log(` Security: All protections active`);
-    console.log(` Environment: ${process.env.NODE_ENV || 'development'}`);
-    console.log(` Razorpay: ${process.env.RAZORPAY_KEY_ID ? 'Configured ' : 'Not Configured '}`);
+
+connectDB().then(() => {
+    app.listen(PORT, () => {
+        console.log(` Server running on port ${PORT}`);
+        console.log(` Security: All protections active`);
+        console.log(` Environment: ${process.env.NODE_ENV || 'development'}`);
+        console.log(` Razorpay: ${process.env.RAZORPAY_KEY_ID ? 'Configured ' : 'Not Configured '}`);
+    });
 });

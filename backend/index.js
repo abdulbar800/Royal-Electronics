@@ -93,7 +93,7 @@ const sanitizeMongoOperators = (obj) => {
 
     for (const key of Object.keys(obj)) {
         if (key.startsWith('$') || key.includes('.')) {
-            //  Malicious operator-key ko hata do
+        
             delete obj[key];
             continue;
         }
